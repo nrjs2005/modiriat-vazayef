@@ -1,0 +1,41 @@
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+
+
+class User(AbstractUser):
+    """کاربر سامانه؛ می‌تواند کارمند، مدیر واحد یا مدیر سامانه باشد."""
+
+    class Role(models.TextChoices):
+        ADMIN = 'admin', 'مدیر سامانه'
+        MANAGER = 'manager', 'مدیر واحد'
+        EMPLOYEE = 'employee', 'کارمند'
+
+    full_name = models.CharField('نام و نام خانوادگی', max_length=150, blank=True)
+    role = models.CharField(
+        'نقش',
+        max_length=20,
+        choices=Role.choices,
+        default=Role.EMPLOYEE,
+    )
+    phone = models.CharField('شماره تماس', max_length=20, blank=True)
+    department = models.ForeignKey(
+        'departments.Department',
+        verbose_name='واحد سازمانی',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='members',
+    )
+
+    class Meta:
+        verbose_name = 'کاربر'
+        verbose_name_plural = 'کاربران'
+        ordering = ['full_name', 'username']
+
+    def __str__(self):
+        return self.full_name or self.username
+
+    @property
+    def is_manager(self):
+        """آیا این کاربر اجازه‌ی ساخت و تخصیص وظیفه دارد؟"""
+        return self.role in {self.Role.ADMIN, self.Role.MANAGER}

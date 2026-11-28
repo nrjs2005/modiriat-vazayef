@@ -37,7 +37,15 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+
+    # اپ‌های پروژه
+    'apps.accounts',
+    'apps.departments',
+    'apps.tasks',
 ]
+
+# مدل کاربر سفارشی پروژه (به‌جای مدل پیش‌فرض Django)
+AUTH_USER_MODEL = 'accounts.User'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
