@@ -1,0 +1,50 @@
+/* تنظیمات ظاهری سامانه */
+
+body {
+    font-family: Vazirmatn, Tahoma, "Segoe UI", sans-serif;
+    font-size: 0.95rem;
+}
+
+.navbar-brand {
+    color: #0d6efd;
+}
+
+/* کارت‌های آمار */
+.stat-card {
+    border: 0;
+    border-radius: 0.75rem;
+}
+
+.stat-card .stat-number {
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.stat-card .stat-label {
+    font-size: 0.8rem;
+    color: #6c757d;
+}
+
+/* جدول وظایف */
+.task-table td,
+.task-table th {
+    vertical-align: middle;
+}
+
+.task-title {
+    font-weight: 600;
+}
+
+.task-overdue {
+    color: #dc3545;
+    font-weight: 600;
+}
+
+/* فرم ورود */
+.login-card {
+    max-width: 420px;
+    margin: 4rem auto;
+    border: 0;
+    border-radius: 1rem;
+}

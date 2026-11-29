@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+
+{% block title %}وظایف | سامانه مدیریت وظایف{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-1">
+            {% if user.is_manager %}همه‌ی وظایف{% else %}وظایف من{% endif %}
+        </h1>
+        <p class="text-secondary small mb-0">
+            {% if user.is_manager %}
+                شما به‌عنوان مدیر، تمام وظایف سامانه را می‌بینید.
+            {% else %}
+                وظایفی که به شما تخصیص داده شده است.
+            {% endif %}
+        </p>
+    </div>
+</div>
+
+<!-- کارت‌های آمار -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="stat-number">{{ stats.total }}</div>
+                <div class="stat-label">کل وظایف</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="stat-number text-secondary">{{ stats.todo }}</div>
+                <div class="stat-label">انجام‌نشده</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="stat-number text-primary">{{ stats.in_progress }}</div>
+                <div class="stat-label">در حال انجام</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="stat-number text-success">{{ stats.done }}</div>
+                <div class="stat-label">انجام‌شده</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="stat-number text-danger">{{ stats.overdue }}</div>
+                <div class="stat-label">دیرکرد</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- فیلترها -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-12 col-md-4">
+                <label for="q" class="form-label small">جستجو</label>
+                <input type="text" name="q" id="q" value="{{ query }}"
+                       class="form-control form-control-sm" placeholder="عنوان یا توضیحات">
+            </div>
+
+            <div class="col-6 col-md-3">
+                <label for="status" class="form-label small">وضعیت</label>
+                <select name="status" id="status" class="form-select form-select-sm">
+                    <option value="">همه</option>
+                    {% for value, label in status_choices %}
+                        <option value="{{ value }}" {% if value == current_status %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <label for="priority" class="form-label small">اولویت</label>
+                <select name="priority" id="priority" class="form-select form-select-sm">
+                    <option value="">همه</option>
+                    {% for value, label in priority_choices %}
+                        <option value="{{ value }}" {% if value == current_priority %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary flex-fill">فیلتر</button>
+                <a href="{% url 'tasks:task_list' %}" class="btn btn-sm btn-outline-secondary">پاک کردن</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- جدول وظایف -->
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover task-table mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>عنوان</th>
+                    <th>وضعیت</th>
+                    <th>اولویت</th>
+                    <th>مسئول انجام</th>
+                    <th>واحد</th>
+                    <th>مهلت</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for task in tasks %}
+                    <tr>
+                        <td>
+                            <div class="task-title">{{ task.title }}</div>
+                            {% if task.description %}
+                                <div class="text-secondary small">{{ task.description|truncatechars:60 }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if task.status == 'done' %}
+                                <span class="badge text-bg-success">{{ task.get_status_display }}</span>
+                            {% elif task.status == 'in_progress' %}
+                                <span class="badge text-bg-primary">{{ task.get_status_display }}</span>
+                            {% elif task.status == 'review' %}
+                                <span class="badge text-bg-warning">{{ task.get_status_display }}</span>
+                            {% elif task.status == 'canceled' %}
+                                <span class="badge text-bg-secondary">{{ task.get_status_display }}</span>
+                            {% else %}
+                                <span class="badge text-bg-light border">{{ task.get_status_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if task.priority == 'urgent' %}
+                                <span class="badge text-bg-danger">{{ task.get_priority_display }}</span>
+                            {% elif task.priority == 'high' %}
+                                <span class="badge text-bg-warning">{{ task.get_priority_display }}</span>
+                            {% elif task.priority == 'medium' %}
+                                <span class="badge text-bg-info">{{ task.get_priority_display }}</span>
+                            {% else %}
+                                <span class="badge text-bg-secondary">{{ task.get_priority_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ task.assignee|default:"—" }}</td>
+                        <td>{{ task.department|default:"—" }}</td>
+                        <td>
+                            {% if task.due_date %}
+                                {% if task.is_overdue %}
+                                    <span class="task-overdue">{{ task.due_date|date:"Y/m/d" }}</span>
+                                {% else %}
+                                    {{ task.due_date|date:"Y/m/d" }}
+                                {% endif %}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center text-secondary py-4">
+                            هیچ وظیفه‌ای با این شرایط پیدا نشد.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

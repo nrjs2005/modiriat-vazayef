@@ -47,6 +47,11 @@ INSTALLED_APPS = [
 # مدل کاربر سفارشی پروژه (به‌جای مدل پیش‌فرض Django)
 AUTH_USER_MODEL = 'accounts.User'
 
+# مسیرهای ورود و خروج
+LOGIN_URL = 'accounts:login'
+LOGIN_REDIRECT_URL = 'tasks:task_list'
+LOGOUT_REDIRECT_URL = 'accounts:login'
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
