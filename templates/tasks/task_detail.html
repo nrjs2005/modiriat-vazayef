@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ task.title }} | سامانه مدیریت وظایف{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-1">{{ task.title }}</h1>
+        <p class="text-secondary small mb-0">
+            سازنده: {{ task.created_by }} — {{ task.created_at|date:"Y/m/d H:i" }}
+        </p>
+    </div>
+    <a href="{% url 'tasks:task_list' %}" class="btn btn-sm btn-outline-secondary">بازگشت به لیست</a>
+</div>
+
+<div class="row g-3">
+    <!-- ستون اصلی -->
+    <div class="col-12 col-lg-8">
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    {% include 'tasks/includes/status_badge.html' %}
+                    {% include 'tasks/includes/priority_badge.html' %}
+                    {% if task.is_overdue %}
+                        <span class="badge text-bg-danger">دیرکرد</span>
+                    {% endif %}
+                </div>
+
+                {% if task.description %}
+                    <div class="lh-lg">{{ task.description|linebreaks }}</div>
+                {% else %}
+                    <p class="text-secondary mb-0">بدون توضیحات.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white fw-semibold">
+                یادداشت‌ها ({{ task.comments.count }})
+            </div>
+            <div class="card-body">
+                {% for comment in task.comments.all %}
+                    <div class="border-bottom pb-2 mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <strong class="small">{{ comment.author }}</strong>
+                            <span class="text-secondary small">{{ comment.created_at|date:"Y/m/d H:i" }}</span>
+                        </div>
+                        <div class="small">{{ comment.body|linebreaksbr }}</div>
+                    </div>
+                {% empty %}
+                    <p class="text-secondary small mb-0">هنوز یادداشتی ثبت نشده است.</p>
+                {% endfor %}
+
+                {% if can_comment %}
+                    <form method="post" action="{% url 'tasks:task_add_comment' task.pk %}" class="mt-3">
+                        {% csrf_token %}
+                        {{ comment_form.body }}
+                        <button type="submit" class="btn btn-sm btn-primary mt-2">ثبت یادداشت</button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ستون کناری -->
+    <div class="col-12 col-lg-4">
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h2 class="h6 mb-3">اطلاعات وظیفه</h2>
+                <dl class="row small mb-0">
+                    <dt class="col-5 text-secondary fw-normal">مسئول انجام</dt>
+                    <dd class="col-7">{{ task.assignee|default:"تخصیص نیافته" }}</dd>
+
+                    <dt class="col-5 text-secondary fw-normal">واحد</dt>
+                    <dd class="col-7">{{ task.department|default:"—" }}</dd>
+
+                    <dt class="col-5 text-secondary fw-normal">مهلت انجام</dt>
+                    <dd class="col-7">
+                        {% if task.due_date %}
+                            {% if task.is_overdue %}
+                                <span class="task-overdue">{{ task.due_date|date:"Y/m/d" }}</span>
+                            {% else %}
+                                {{ task.due_date|date:"Y/m/d" }}
+                            {% endif %}
+                        {% else %}
+                            —
+                        {% endif %}
+                    </dd>
+
+                    <dt class="col-5 text-secondary fw-normal">آخرین تغییر</dt>
+                    <dd class="col-7">{{ task.updated_at|date:"Y/m/d H:i" }}</dd>
+                </dl>
+            </div>
+        </div>
+
+        {% if can_manage %}
+            <div class="card shadow-sm mb-3">
+                <div class="card-body">
+                    <h2 class="h6 mb-3">تخصیص وظیفه</h2>
+                    <form method="post" action="{% url 'tasks:task_assign' task.pk %}">
+                        {% csrf_token %}
+                        {{ assign_form.assignee }}
+                        <button type="submit" class="btn btn-sm btn-primary w-100 mt-2">ذخیره تخصیص</button>
+                    </form>
+                </div>
+            </div>
+        {% endif %}
+
+        {% if can_change_status %}
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h2 class="h6 mb-3">تغییر وضعیت</h2>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for value, label in status_choices %}
+                            {% if value != task.status %}
+                                <form method="post" action="{% url 'tasks:task_change_status' task.pk %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="new_status" value="{{ value }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">{{ label }}</button>
+                                </form>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        {% elif task.is_closed %}
+            <div class="alert alert-secondary small mb-0">
+                این وظیفه بسته شده است و وضعیت آن تغییر نمی‌کند.
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

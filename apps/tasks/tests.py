@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.departments.models import Department
@@ -96,3 +99,95 @@ class TaskListAccessTests(BaseTaskTestCase):
         response = self.client.get(reverse('tasks:task_list'))
         self.assertContains(response, 'Write report')
         self.assertContains(response, 'Secret task')
+
+
+class TaskDetailAccessTests(BaseTaskTestCase):
+    def setUp(self):
+        super().setUp()
+        self.other_task = Task.objects.create(
+            title='Secret task',
+            created_by=self.manager,
+            assignee=self.other,
+            department=self.department,
+        )
+
+    def test_assignee_can_open_task(self):
+        self.client.force_login(self.employee)
+        response = self.client.get(reverse('tasks:task_detail', args=[self.task.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Write report')
+
+    def test_employee_cannot_open_others_task(self):
+        self.client.force_login(self.employee)
+        response = self.client.get(reverse('tasks:task_detail', args=[self.other_task.pk]))
+        self.assertEqual(response.status_code, 403)
+
+
+class TaskCreateTests(BaseTaskTestCase):
+    def test_employee_cannot_create_task(self):
+        self.client.force_login(self.employee)
+        response = self.client.get(reverse('tasks:task_create'))
+        self.assertEqual(response.status_code, 403)
+
+    def test_manager_can_create_task(self):
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse('tasks:task_create'), {
+            'title': 'New task',
+            'description': 'Some description',
+            'priority': 'high',
+            'due_date': (timezone.localdate() + timedelta(days=3)).isoformat(),
+            'department': self.department.pk,
+            'assignee': self.employee.pk,
+        })
+        self.assertEqual(response.status_code, 302)
+        task = Task.objects.get(title='New task')
+        self.assertEqual(task.created_by, self.manager)
+        self.assertEqual(task.assignee, self.employee)
+
+    def test_past_due_date_is_rejected(self):
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse('tasks:task_create'), {
+            'title': 'Late task',
+            'priority': 'medium',
+            'due_date': (timezone.localdate() - timedelta(days=1)).isoformat(),
+            'department': self.department.pk,
+            'assignee': self.employee.pk,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Task.objects.filter(title='Late task').exists())
+
+
+class TaskActionTests(BaseTaskTestCase):
+    def test_assignee_can_change_status_by_post(self):
+        self.client.force_login(self.employee)
+        self.client.post(
+            reverse('tasks:task_change_status', args=[self.task.pk]),
+            {'new_status': Task.Status.IN_PROGRESS},
+        )
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, Task.Status.IN_PROGRESS)
+
+    def test_manager_can_assign_by_post(self):
+        self.client.force_login(self.manager)
+        self.client.post(
+            reverse('tasks:task_assign', args=[self.task.pk]),
+            {'assignee': self.other.pk},
+        )
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.assignee, self.other)
+
+    def test_assignee_can_add_comment(self):
+        self.client.force_login(self.employee)
+        self.client.post(
+            reverse('tasks:task_add_comment', args=[self.task.pk]),
+            {'body': 'Half of the work is done.'},
+        )
+        self.assertEqual(self.task.comments.count(), 1)
+        self.assertEqual(self.task.comments.first().author, self.employee)
+
+    def test_get_request_cannot_change_status(self):
+        self.client.force_login(self.employee)
+        response = self.client.get(reverse('tasks:task_change_status', args=[self.task.pk]))
+        self.assertEqual(response.status_code, 405)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, Task.Status.TODO)

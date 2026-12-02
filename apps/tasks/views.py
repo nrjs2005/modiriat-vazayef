@@ -1,9 +1,24 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from . import services
-from .models import Task
+from .forms import AssignForm, CommentForm, TaskForm
+from .models import Comment, Task
+
+
+def _get_visible_task(request, pk):
+    """وظیفه را می‌خواند و اگر کاربر حق دیدنش را نداشت، خطای ۴۰۳ می‌دهد."""
+    task = get_object_or_404(
+        Task.objects.select_related('assignee', 'department', 'created_by'),
+        pk=pk,
+    )
+    if not services.can_view_task(request.user, task):
+        raise PermissionDenied('شما به این وظیفه دسترسی ندارید.')
+    return task
 
 
 @login_required
@@ -45,3 +60,102 @@ def task_list(request):
         'query': query,
     }
     return render(request, 'tasks/task_list.html', context)
+
+
+@login_required
+def task_detail(request, pk):
+    task = _get_visible_task(request, pk)
+    can_comment = request.user.is_manager or task.assignee_id == request.user.id
+
+    context = {
+        'task': task,
+        'comment_form': CommentForm(),
+        'assign_form': AssignForm(initial={'assignee': task.assignee}),
+        'can_manage': request.user.is_manager,
+        'can_comment': can_comment,
+        'can_change_status': can_comment and not task.is_closed,
+        'status_choices': Task.Status.choices,
+    }
+    return render(request, 'tasks/task_detail.html', context)
+
+
+@login_required
+def task_create(request):
+    if not request.user.is_manager:
+        raise PermissionDenied('فقط مدیر می‌تواند وظیفه بسازد.')
+
+    if request.method == 'POST':
+        form = TaskForm(request.POST)
+        if form.is_valid():
+            task = form.save(commit=False)
+            task.created_by = request.user
+            if not task.department and task.assignee:
+                task.department = task.assignee.department
+            task.save()
+            messages.success(request, 'وظیفه با موفقیت ساخته شد.')
+            return redirect('tasks:task_detail', pk=task.pk)
+    else:
+        form = TaskForm()
+
+    return render(request, 'tasks/task_form.html', {'form': form})
+
+
+@login_required
+@require_POST
+def task_assign(request, pk):
+    if not request.user.is_manager:
+        raise PermissionDenied('فقط مدیر می‌تواند وظیفه تخصیص دهد.')
+
+    task = _get_visible_task(request, pk)
+    form = AssignForm(request.POST)
+
+    if not form.is_valid():
+        messages.error(request, 'کاربر انتخاب‌شده معتبر نیست.')
+    else:
+        try:
+            services.assign_task(
+                task=task,
+                assignee=form.cleaned_data['assignee'],
+                by_user=request.user,
+            )
+        except ValidationError as error:
+            messages.error(request, '؛ '.join(error.messages))
+        else:
+            messages.success(request, 'مسئول انجام وظیفه تغییر کرد.')
+
+    return redirect('tasks:task_detail', pk=task.pk)
+
+
+@login_required
+@require_POST
+def task_change_status(request, pk):
+    task = _get_visible_task(request, pk)
+    new_status = request.POST.get('new_status', '')
+
+    try:
+        services.change_task_status(task=task, new_status=new_status, by_user=request.user)
+    except (ValidationError, PermissionDenied) as error:
+        text = '؛ '.join(error.messages) if hasattr(error, 'messages') else str(error)
+        messages.error(request, text)
+    else:
+        messages.success(request, 'وضعیت وظیفه به‌روزرسانی شد.')
+
+    return redirect('tasks:task_detail', pk=task.pk)
+
+
+@login_required
+@require_POST
+def task_add_comment(request, pk):
+    task = _get_visible_task(request, pk)
+    form = CommentForm(request.POST)
+
+    if form.is_valid():
+        comment = form.save(commit=False)
+        comment.task = task
+        comment.author = request.user
+        comment.save()
+        messages.success(request, 'یادداشت ثبت شد.')
+    else:
+        messages.error(request, 'متن یادداشت نمی‌تواند خالی باشد.')
+
+    return redirect('tasks:task_detail', pk=task.pk)

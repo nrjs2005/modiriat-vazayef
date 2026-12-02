@@ -1,0 +1,9 @@
+{% if task.priority == 'urgent' %}
+    <span class="badge text-bg-danger">{{ task.get_priority_display }}</span>
+{% elif task.priority == 'high' %}
+    <span class="badge text-bg-warning">{{ task.get_priority_display }}</span>
+{% elif task.priority == 'medium' %}
+    <span class="badge text-bg-info">{{ task.get_priority_display }}</span>
+{% else %}
+    <span class="badge text-bg-secondary">{{ task.get_priority_display }}</span>
+{% endif %}

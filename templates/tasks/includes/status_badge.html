@@ -1,0 +1,11 @@
+{% if task.status == 'done' %}
+    <span class="badge text-bg-success">{{ task.get_status_display }}</span>
+{% elif task.status == 'in_progress' %}
+    <span class="badge text-bg-primary">{{ task.get_status_display }}</span>
+{% elif task.status == 'review' %}
+    <span class="badge text-bg-warning">{{ task.get_status_display }}</span>
+{% elif task.status == 'canceled' %}
+    <span class="badge text-bg-secondary">{{ task.get_status_display }}</span>
+{% else %}
+    <span class="badge text-bg-light border">{{ task.get_status_display }}</span>
+{% endif %}

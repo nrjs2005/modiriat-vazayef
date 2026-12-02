@@ -16,6 +16,10 @@
             {% endif %}
         </p>
     </div>
+
+    {% if user.is_manager %}
+        <a href="{% url 'tasks:task_create' %}" class="btn btn-primary">+ وظیفه جدید</a>
+    {% endif %}
 </div>
 
 <!-- کارت‌های آمار -->
@@ -122,34 +126,17 @@
                 {% for task in tasks %}
                     <tr>
                         <td>
-                            <div class="task-title">{{ task.title }}</div>
+                            <a href="{% url 'tasks:task_detail' task.pk %}"
+                               class="text-decoration-none task-title d-block text-body">{{ task.title }}</a>
                             {% if task.description %}
                                 <div class="text-secondary small">{{ task.description|truncatechars:60 }}</div>
                             {% endif %}
                         </td>
                         <td>
-                            {% if task.status == 'done' %}
-                                <span class="badge text-bg-success">{{ task.get_status_display }}</span>
-                            {% elif task.status == 'in_progress' %}
-                                <span class="badge text-bg-primary">{{ task.get_status_display }}</span>
-                            {% elif task.status == 'review' %}
-                                <span class="badge text-bg-warning">{{ task.get_status_display }}</span>
-                            {% elif task.status == 'canceled' %}
-                                <span class="badge text-bg-secondary">{{ task.get_status_display }}</span>
-                            {% else %}
-                                <span class="badge text-bg-light border">{{ task.get_status_display }}</span>
-                            {% endif %}
+                            {% include 'tasks/includes/status_badge.html' %}
                         </td>
                         <td>
-                            {% if task.priority == 'urgent' %}
-                                <span class="badge text-bg-danger">{{ task.get_priority_display }}</span>
-                            {% elif task.priority == 'high' %}
-                                <span class="badge text-bg-warning">{{ task.get_priority_display }}</span>
-                            {% elif task.priority == 'medium' %}
-                                <span class="badge text-bg-info">{{ task.get_priority_display }}</span>
-                            {% else %}
-                                <span class="badge text-bg-secondary">{{ task.get_priority_display }}</span>
-                            {% endif %}
+                            {% include 'tasks/includes/priority_badge.html' %}
                         </td>
                         <td>{{ task.assignee|default:"—" }}</td>
                         <td>{{ task.department|default:"—" }}</td>
