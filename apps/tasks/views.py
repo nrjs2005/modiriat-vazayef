@@ -101,6 +101,41 @@ def task_create(request):
 
 
 @login_required
+def task_edit(request, pk):
+    if not request.user.is_manager:
+        raise PermissionDenied('فقط مدیر می‌تواند وظیفه را ویرایش کند.')
+
+    task = _get_visible_task(request, pk)
+
+    if request.method == 'POST':
+        form = TaskForm(request.POST, instance=task, allow_past_due=True)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'تغییرات وظیفه ذخیره شد.')
+            return redirect('tasks:task_detail', pk=task.pk)
+    else:
+        form = TaskForm(instance=task, allow_past_due=True)
+
+    return render(request, 'tasks/task_form.html', {'form': form, 'task': task})
+
+
+@login_required
+def task_delete(request, pk):
+    if not request.user.is_manager:
+        raise PermissionDenied('فقط مدیر می‌تواند وظیفه را حذف کند.')
+
+    task = _get_visible_task(request, pk)
+
+    if request.method == 'POST':
+        title = task.title
+        task.delete()
+        messages.success(request, f'وظیفه «{title}» حذف شد.')
+        return redirect('tasks:task_list')
+
+    return render(request, 'tasks/task_confirm_delete.html', {'task': task})
+
+
+@login_required
 @require_POST
 def task_assign(request, pk):
     if not request.user.is_manager:

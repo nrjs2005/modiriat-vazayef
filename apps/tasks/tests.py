@@ -191,3 +191,43 @@ class TaskActionTests(BaseTaskTestCase):
         self.assertEqual(response.status_code, 405)
         self.task.refresh_from_db()
         self.assertEqual(self.task.status, Task.Status.TODO)
+
+
+class TaskEditDeleteTests(BaseTaskTestCase):
+    def test_employee_cannot_edit_task(self):
+        self.client.force_login(self.employee)
+        response = self.client.get(reverse('tasks:task_edit', args=[self.task.pk]))
+        self.assertEqual(response.status_code, 403)
+
+    def test_manager_can_edit_task(self):
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse('tasks:task_edit', args=[self.task.pk]), {
+            'title': 'Updated title',
+            'description': 'Updated description',
+            'priority': 'urgent',
+            'due_date': '',
+            'department': self.department.pk,
+            'assignee': self.employee.pk,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.title, 'Updated title')
+        self.assertEqual(self.task.priority, 'urgent')
+
+    def test_delete_confirmation_does_not_delete(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse('tasks:task_delete', args=[self.task.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(Task.objects.filter(pk=self.task.pk).exists())
+
+    def test_manager_can_delete_task(self):
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse('tasks:task_delete', args=[self.task.pk]))
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Task.objects.filter(pk=self.task.pk).exists())
+
+    def test_employee_cannot_delete_task(self):
+        self.client.force_login(self.employee)
+        response = self.client.post(reverse('tasks:task_delete', args=[self.task.pk]))
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Task.objects.filter(pk=self.task.pk).exists())

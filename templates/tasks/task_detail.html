@@ -10,7 +10,13 @@
             سازنده: {{ task.created_by }} — {{ task.created_at|date:"Y/m/d H:i" }}
         </p>
     </div>
-    <a href="{% url 'tasks:task_list' %}" class="btn btn-sm btn-outline-secondary">بازگشت به لیست</a>
+    <div class="d-flex flex-wrap gap-2">
+        {% if can_manage %}
+            <a href="{% url 'tasks:task_edit' task.pk %}" class="btn btn-sm btn-outline-primary">ویرایش</a>
+            <a href="{% url 'tasks:task_delete' task.pk %}" class="btn btn-sm btn-outline-danger">حذف</a>
+        {% endif %}
+        <a href="{% url 'tasks:task_list' %}" class="btn btn-sm btn-outline-secondary">بازگشت به لیست</a>
+    </div>
 </div>
 
 <div class="row g-3">

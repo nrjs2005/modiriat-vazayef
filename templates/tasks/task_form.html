@@ -7,7 +7,9 @@
     <div class="col-12 col-lg-8">
         <div class="card shadow-sm">
             <div class="card-body p-4">
-                <h1 class="h5 mb-4">ساخت وظیفه‌ی جدید</h1>
+                <h1 class="h5 mb-4">
+                    {% if task %}ویرایش وظیفه{% else %}ساخت وظیفه‌ی جدید{% endif %}
+                </h1>
 
                 {% if form.non_field_errors %}
                     <div class="alert alert-danger">{{ form.non_field_errors }}</div>
@@ -30,8 +32,11 @@
                     {% endfor %}
 
                     <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary">ذخیره وظیفه</button>
-                        <a href="{% url 'tasks:task_list' %}" class="btn btn-outline-secondary">انصراف</a>
+                        <button type="submit" class="btn btn-primary">
+                            {% if task %}ذخیره تغییرات{% else %}ذخیره وظیفه{% endif %}
+                        </button>
+                        <a href="{% if task %}{% url 'tasks:task_detail' task.pk %}{% else %}{% url 'tasks:task_list' %}{% endif %}"
+                           class="btn btn-outline-secondary">انصراف</a>
                     </div>
                 </form>
             </div>

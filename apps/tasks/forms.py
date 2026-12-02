@@ -30,14 +30,15 @@ class TaskForm(BootstrapFormMixin, forms.ModelForm):
             'due_date': forms.DateInput(attrs={'type': 'date'}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, allow_past_due=False, **kwargs):
+        self.allow_past_due = allow_past_due
         super().__init__(*args, **kwargs)
         self.fields['assignee'].queryset = User.objects.filter(is_active=True)
         self.fields['assignee'].label_from_instance = lambda u: u.full_name or u.username
 
     def clean_due_date(self):
         due_date = self.cleaned_data.get('due_date')
-        if due_date and due_date < timezone.localdate():
+        if due_date and not self.allow_past_due and due_date < timezone.localdate():
             raise forms.ValidationError('مهلت انجام نمی‌تواند در گذشته باشد.')
         return due_date
 

@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+
+{% block title %}حذف وظیفه | سامانه مدیریت وظایف{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm border-danger">
+            <div class="card-body p-4">
+                <h1 class="h5 text-danger mb-3">حذف وظیفه</h1>
+
+                <p>
+                    آیا از حذف وظیفه‌ی «<strong>{{ task.title }}</strong>» مطمئن هستید؟
+                </p>
+                <p class="text-secondary small">
+                    این کار قابل بازگشت نیست و همه‌ی یادداشت‌های این وظیفه هم حذف می‌شوند.
+                </p>
+
+                <form method="post" class="d-flex gap-2">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">بله، حذف کن</button>
+                    <a href="{% url 'tasks:task_detail' task.pk %}" class="btn btn-outline-secondary">انصراف</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
