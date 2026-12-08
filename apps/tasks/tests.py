@@ -309,3 +309,56 @@ class TaskEditDeleteTests(BaseTaskTestCase):
         response = self.client.post(reverse('tasks:task_delete', args=[self.task.pk]))
         self.assertEqual(response.status_code, 403)
         self.assertTrue(Task.objects.filter(pk=self.task.pk).exists())
+
+class DashboardTests(BaseTaskTestCase):
+    def setUp(self):
+        super().setUp()
+        self.other_task = Task.objects.create(
+            title='Other task',
+            created_by=self.manager,
+            assignee=self.other,
+            department=self.department,
+        )
+
+    def test_anonymous_is_redirected_to_login(self):
+        response = self.client.get(reverse('dashboard'))
+        self.assertRedirects(
+            response,
+            f"{reverse('accounts:login')}?next={reverse('dashboard')}",
+            fetch_redirect_response=False,
+        )
+
+    def test_employee_sees_only_own_tasks(self):
+        self.client.force_login(self.employee)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(response, 'Write report')
+        self.assertNotContains(response, 'Other task')
+        self.assertEqual(response.context['total'], 1)
+        self.assertNotContains(response, reverse('tasks:task_create'))
+
+    def test_manager_sees_all_tasks_and_create_button(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(response, 'Write report')
+        self.assertContains(response, 'Other task')
+        self.assertEqual(response.context['total'], 2)
+        self.assertContains(response, reverse('tasks:task_create'))
+
+    def test_hr_sees_all_tasks_without_create_button(self):
+        hr = User.objects.create_user(
+            'hr_dash', password='Zx9!pass123',
+            role=User.Role.HR, department=self.department,
+        )
+        self.client.force_login(hr)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(response, 'Write report')
+        self.assertContains(response, 'Other task')
+        self.assertNotContains(response, reverse('tasks:task_create'))
+
+    def test_overdue_task_is_counted(self):
+        self.task.due_date = timezone.localdate() - timedelta(days=1)
+        self.task.save(update_fields=['due_date'])
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse('dashboard'))
+        self.assertEqual(response.context['overdue'], 1)
+        self.assertContains(response, 'گذشته از مهلت')

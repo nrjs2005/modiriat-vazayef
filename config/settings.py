@@ -51,7 +51,7 @@ AUTH_USER_MODEL = 'accounts.User'
 
 # مسیرهای ورود و خروج
 LOGIN_URL = 'accounts:login'
-LOGIN_REDIRECT_URL = 'tasks:task_list'
+LOGIN_REDIRECT_URL = 'dashboard'
 LOGOUT_REDIRECT_URL = 'accounts:login'
 
 # نگاشت سطح پیام‌ها به کلاس‌های رنگی Bootstrap

@@ -27,6 +27,15 @@ class User(AbstractUser):
         blank=True,
         related_name='members',
     )
+    failed_login_attempts = models.PositiveSmallIntegerField(
+        'تلاش‌های ناموفق ورود',
+        default=0,
+    )
+    locked_until = models.DateTimeField(
+        'قفل‌شده تا',
+        null=True,
+        blank=True,
+    )
 
     class Meta:
         verbose_name = 'کاربر'

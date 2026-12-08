@@ -4,7 +4,11 @@
 نه داخل View. این‌طوری قواعد یک‌جا هستند و تست کردنشان ساده است.
 """
 
+from datetime import timedelta
+
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Count, Q
+from django.utils import timezone
 
 from .models import Task
 
@@ -19,6 +23,68 @@ def visible_tasks(user):
 
 def can_view_task(user, task):
     return user.can_view_all_tasks or task.assignee_id == user.id
+
+
+def dashboard_data(user):
+    """آمار و داده‌های داشبورد، بر اساس دسترسی کاربر."""
+    tasks = visible_tasks(user)
+    today = timezone.localdate()
+    week_later = today + timedelta(days=7)
+    closed_statuses = [Task.Status.DONE, Task.Status.CANCELED]
+
+    status_counts = {
+        row['status']: row['total']
+        for row in tasks.values('status').annotate(total=Count('id'))
+    }
+    total = sum(status_counts.values())
+    done = status_counts.get(Task.Status.DONE, 0)
+
+    overdue_qs = (
+        tasks.filter(due_date__lt=today)
+        .exclude(status__in=closed_statuses)
+        .order_by('due_date')
+    )
+    upcoming_tasks = (
+        tasks.filter(due_date__gte=today, due_date__lte=week_later)
+        .exclude(status__in=closed_statuses)
+        .order_by('due_date')[:5]
+    )
+
+    data = {
+        'total': total,
+        'status_counts': status_counts,
+        'todo': status_counts.get(Task.Status.TODO, 0),
+        'in_progress': status_counts.get(Task.Status.IN_PROGRESS, 0),
+        'review': status_counts.get(Task.Status.REVIEW, 0),
+        'done': done,
+        'canceled': status_counts.get(Task.Status.CANCELED, 0),
+        'overdue': overdue_qs.count(),
+        'overdue_tasks': overdue_qs[:5],
+        'upcoming_tasks': upcoming_tasks,
+        'recent_tasks': tasks.order_by('-updated_at')[:6],
+        'progress_percent': round(done * 100 / total) if total else 0,
+        'unassigned': tasks.filter(assignee__isnull=True)
+        .exclude(status__in=closed_statuses)
+        .count(),
+    }
+
+    if user.can_view_all_tasks:
+        data['departments'] = (
+            tasks.values('department__name')
+            .annotate(
+                total=Count('id'),
+                done=Count('id', filter=Q(status=Task.Status.DONE)),
+            )
+            .order_by('-total')[:10]
+        )
+        data['workload'] = (
+            tasks.exclude(status__in=closed_statuses)
+            .values('assignee__full_name', 'assignee__username')
+            .annotate(open_tasks=Count('id'))
+            .order_by('-open_tasks')[:6]
+        )
+
+    return data
 
 
 def assign_task(*, task, assignee, by_user):

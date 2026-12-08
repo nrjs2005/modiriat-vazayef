@@ -22,6 +22,13 @@ def _get_visible_task(request, pk):
 
 
 @login_required
+def dashboard(request):
+    """داشبورد: نمای کلی وظایف بر اساس نقش کاربر."""
+    context = services.dashboard_data(request.user)
+    return render(request, 'tasks/dashboard.html', context)
+
+
+@login_required
 def task_list(request):
     """لیست وظایف؛ کارمند فقط وظایف خودش را می‌بیند، مدیر همه را."""
     visible = services.visible_tasks(request.user)
