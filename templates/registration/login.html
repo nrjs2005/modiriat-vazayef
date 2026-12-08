@@ -8,7 +8,7 @@
         <h1 class="h5 text-center mb-4">ورود به سامانه</h1>
 
         {% if form.errors %}
-            <div class="alert alert-danger py-2">نام کاربری یا رمز عبور درست نیست.</div>
+            <div class="alert alert-danger py-2" role="alert">نام کاربری یا رمز عبور درست نیست.</div>
         {% endif %}
 
         <form method="post" novalidate>
@@ -17,13 +17,15 @@
             <div class="mb-3">
                 <label for="id_username" class="form-label">نام کاربری</label>
                 <input type="text" name="username" id="id_username"
-                       class="form-control" autofocus required>
+                       class="form-control" autofocus required
+                       autocomplete="username"
+                       value="{{ form.username.value|default:'' }}">
             </div>
 
             <div class="mb-3">
                 <label for="id_password" class="form-label">رمز عبور</label>
                 <input type="password" name="password" id="id_password"
-                       class="form-control" required>
+                       class="form-control" required autocomplete="current-password">
             </div>
 
             <input type="hidden" name="next" value="{{ next }}">

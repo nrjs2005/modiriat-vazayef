@@ -193,6 +193,84 @@ class TaskActionTests(BaseTaskTestCase):
         self.assertEqual(self.task.status, Task.Status.TODO)
 
 
+class HumanResourcesAccessTests(BaseTaskTestCase):
+    """کارشناس منابع انسانی: مشاهده‌ی همه‌چیز، بدون تغییر."""
+
+    def setUp(self):
+        super().setUp()
+        self.hr = User.objects.create_user(
+            'hr_user', password='Zx9!pass123',
+            role=User.Role.HR, department=self.department,
+        )
+        self.other_task = Task.objects.create(
+            title='Secret task',
+            created_by=self.manager,
+            assignee=self.other,
+            department=self.department,
+        )
+
+    def test_hr_sees_all_tasks(self):
+        self.client.force_login(self.hr)
+        response = self.client.get(reverse('tasks:task_list'))
+        self.assertContains(response, 'Write report')
+        self.assertContains(response, 'Secret task')
+
+    def test_hr_can_open_any_task(self):
+        self.client.force_login(self.hr)
+        response = self.client.get(reverse('tasks:task_detail', args=[self.other_task.pk]))
+        self.assertEqual(response.status_code, 200)
+
+    def test_hr_detail_is_read_only(self):
+        self.client.force_login(self.hr)
+        response = self.client.get(reverse('tasks:task_detail', args=[self.task.pk]))
+        self.assertNotContains(response, 'ثبت یادداشت')
+        self.assertNotContains(response, 'تغییر وضعیت')
+
+    def test_hr_cannot_create_task(self):
+        self.client.force_login(self.hr)
+        response = self.client.get(reverse('tasks:task_create'))
+        self.assertEqual(response.status_code, 403)
+
+    def test_hr_cannot_edit_task(self):
+        self.client.force_login(self.hr)
+        response = self.client.get(reverse('tasks:task_edit', args=[self.task.pk]))
+        self.assertEqual(response.status_code, 403)
+
+    def test_hr_cannot_delete_task(self):
+        self.client.force_login(self.hr)
+        response = self.client.post(reverse('tasks:task_delete', args=[self.task.pk]))
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Task.objects.filter(pk=self.task.pk).exists())
+
+    def test_hr_cannot_assign_task(self):
+        self.client.force_login(self.hr)
+        response = self.client.post(
+            reverse('tasks:task_assign', args=[self.task.pk]),
+            {'assignee': self.other.pk},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.assignee, self.employee)
+
+    def test_hr_cannot_change_status(self):
+        self.client.force_login(self.hr)
+        self.client.post(
+            reverse('tasks:task_change_status', args=[self.task.pk]),
+            {'new_status': Task.Status.DONE},
+        )
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, Task.Status.TODO)
+
+    def test_hr_cannot_add_comment(self):
+        self.client.force_login(self.hr)
+        response = self.client.post(
+            reverse('tasks:task_add_comment', args=[self.task.pk]),
+            {'body': 'HR note'},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.task.comments.count(), 0)
+
+
 class TaskEditDeleteTests(BaseTaskTestCase):
     def test_employee_cannot_edit_task(self):
         self.client.force_login(self.employee)

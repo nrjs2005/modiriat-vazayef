@@ -7,6 +7,7 @@ class User(AbstractUser):
 
     class Role(models.TextChoices):
         ADMIN = 'admin', 'مدیر سامانه'
+        HR = 'hr', 'کارشناس منابع انسانی'
         MANAGER = 'manager', 'مدیر واحد'
         EMPLOYEE = 'employee', 'کارمند'
 
@@ -37,5 +38,10 @@ class User(AbstractUser):
 
     @property
     def is_manager(self):
-        """آیا این کاربر اجازه‌ی ساخت و تخصیص وظیفه دارد؟"""
+        """آیا این کاربر اجازه‌ی ساخت، ویرایش و تخصیص وظیفه دارد؟"""
         return self.role in {self.Role.ADMIN, self.Role.MANAGER}
+
+    @property
+    def can_view_all_tasks(self):
+        """آیا این کاربر همه‌ی وظایف را می‌بیند؟ (مدیر یا کارشناس منابع انسانی)"""
+        return self.role in {self.Role.ADMIN, self.Role.HR, self.Role.MANAGER}

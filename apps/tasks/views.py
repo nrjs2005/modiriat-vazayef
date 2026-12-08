@@ -83,7 +83,6 @@ def task_detail(request, pk):
 def task_create(request):
     if not request.user.is_manager:
         raise PermissionDenied('فقط مدیر می‌تواند وظیفه بسازد.')
-
     if request.method == 'POST':
         form = TaskForm(request.POST)
         if form.is_valid():
@@ -182,6 +181,9 @@ def task_change_status(request, pk):
 @require_POST
 def task_add_comment(request, pk):
     task = _get_visible_task(request, pk)
+    if not (request.user.is_manager or task.assignee_id == request.user.id):
+        raise PermissionDenied('شما اجازه‌ی ثبت یادداشت روی این وظیفه را ندارید.')
+
     form = CommentForm(request.POST)
 
     if form.is_valid():

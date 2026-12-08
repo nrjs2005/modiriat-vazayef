@@ -6,11 +6,13 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h1 class="h4 mb-1">
-            {% if user.is_manager %}همه‌ی وظایف{% else %}وظایف من{% endif %}
+            {% if user.can_view_all_tasks %}همه‌ی وظایف{% else %}وظایف من{% endif %}
         </h1>
         <p class="text-secondary small mb-0">
             {% if user.is_manager %}
-                شما به‌عنوان مدیر، تمام وظایف سامانه را می‌بینید.
+                شما به‌عنوان مدیر، تمام وظایف سامانه را می‌بینید و می‌توانید آن‌ها را تغییر دهید.
+            {% elif user.can_view_all_tasks %}
+                شما به‌عنوان کارشناس منابع انسانی، تمام وظایف را فقط برای مشاهده می‌بینید.
             {% else %}
                 وظایفی که به شما تخصیص داده شده است.
             {% endif %}

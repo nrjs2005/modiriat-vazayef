@@ -12,13 +12,13 @@ from .models import Task
 def visible_tasks(user):
     """وظایفی که این کاربر اجازه‌ی دیدنشان را دارد."""
     tasks = Task.objects.select_related('assignee', 'department', 'created_by')
-    if user.is_manager:
+    if user.can_view_all_tasks:
         return tasks
     return tasks.filter(assignee=user)
 
 
 def can_view_task(user, task):
-    return user.is_manager or task.assignee_id == user.id
+    return user.can_view_all_tasks or task.assignee_id == user.id
 
 
 def assign_task(*, task, assignee, by_user):

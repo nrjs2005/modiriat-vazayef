@@ -51,3 +51,50 @@ class SignupTests(TestCase):
         self.client.force_login(user)
         response = self.client.get(self.url)
         self.assertRedirects(response, reverse('tasks:task_list'))
+
+
+class LoginPageTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            'loginuser', password='Zx9!pass123',
+            role=User.Role.EMPLOYEE,
+        )
+
+    def test_login_page_renders(self):
+        response = self.client.get(reverse('accounts:login'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'ورود به سامانه')
+
+    def test_authenticated_user_visiting_login_is_redirected(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('accounts:login'))
+        self.assertRedirects(response, reverse('tasks:task_list'))
+
+    def test_successful_login_redirects_to_tasks(self):
+        response = self.client.post(reverse('accounts:login'), {
+            'username': 'loginuser',
+            'password': 'Zx9!pass123',
+        })
+        self.assertRedirects(response, reverse('tasks:task_list'), fetch_redirect_response=False)
+
+    def test_failed_login_keeps_username(self):
+        response = self.client.post(reverse('accounts:login'), {
+            'username': 'loginuser',
+            'password': 'wrong-password',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'value="loginuser"')
+        self.assertContains(response, 'نام کاربری یا رمز عبور درست نیست')
+
+    def test_logout_requires_post(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('accounts:logout'))
+        self.assertEqual(response.status_code, 405)
+
+    def test_logout_post_ends_session(self):
+        self.client.force_login(self.user)
+        response = self.client.post(reverse('accounts:logout'))
+        self.assertRedirects(
+            response, reverse('accounts:login'), fetch_redirect_response=False,
+        )
+        self.assertNotIn('_auth_user_id', self.client.session)
