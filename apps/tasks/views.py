@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -8,6 +9,9 @@ from django.views.decorators.http import require_POST
 from . import services
 from .forms import AssignForm, CommentForm, TaskForm
 from .models import Comment, Task
+
+# تعداد وظایف در هر صفحه‌ی لیست
+TASKS_PER_PAGE = 10
 
 
 def _get_visible_task(request, pk):
@@ -57,8 +61,18 @@ def task_list(request):
             Q(title__icontains=query) | Q(description__icontains=query)
         )
 
+    paginator = Paginator(tasks, TASKS_PER_PAGE)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    # فیلترهای فعلی را نگه می‌داریم تا لینک صفحه‌ها آن‌ها را از دست ندهد.
+    params = request.GET.copy()
+    params.pop('page', None)
+    base_query = params.urlencode()
+
     context = {
-        'tasks': tasks,
+        'tasks': page_obj,
+        'page_obj': page_obj,
+        'base_query': base_query,
         'stats': stats,
         'status_choices': Task.Status.choices,
         'priority_choices': Task.Priority.choices,

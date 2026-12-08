@@ -362,3 +362,52 @@ class DashboardTests(BaseTaskTestCase):
         response = self.client.get(reverse('dashboard'))
         self.assertEqual(response.context['overdue'], 1)
         self.assertContains(response, 'گذشته از مهلت')
+
+class TaskPaginationTests(BaseTaskTestCase):
+    def setUp(self):
+        super().setUp()
+        for index in range(12):
+            Task.objects.create(
+                title=f'Bulk task {index}',
+                created_by=self.manager,
+                assignee=self.employee,
+                department=self.department,
+            )
+
+    def test_first_page_shows_ten_tasks(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse('tasks:task_list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context['page_obj']), 10)
+        self.assertEqual(response.context['page_obj'].paginator.count, 13)
+        self.assertContains(response, 'از 13 وظیفه')
+
+    def test_second_page_shows_remaining_tasks(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse('tasks:task_list'), {'page': 2})
+        self.assertEqual(len(response.context['page_obj']), 3)
+        self.assertEqual(response.context['page_obj'].number, 2)
+        self.assertEqual(response.context['page_obj'].start_index(), 11)
+
+    def test_invalid_page_falls_back_to_last_page(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse('tasks:task_list'), {'page': 99})
+        self.assertEqual(response.context['page_obj'].number, 2)
+
+    def test_filters_are_kept_in_pagination_links(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse('tasks:task_list'), {'status': 'todo'})
+        self.assertContains(response, 'status=todo')
+        self.assertContains(response, 'page=2')
+
+    def test_employee_sees_only_own_task_count(self):
+        Task.objects.create(
+            title='Someone else task',
+            created_by=self.manager,
+            assignee=self.other,
+            department=self.department,
+        )
+        self.client.force_login(self.employee)
+        response = self.client.get(reverse('tasks:task_list'))
+        self.assertEqual(response.context['page_obj'].paginator.count, 13)
+        self.assertNotContains(response, 'Someone else task')
