@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+import os
 
 from django.contrib.messages import constants as message_constants
 
@@ -152,3 +153,14 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# تنظیمات API (FastAPI)
+# ---------------------------------------------------------------------------
+
+# کلید امضای توکن JWT؛ در محیط واقعی حتماً از متغیر محیطی API_JWT_SECRET استفاده کنید.
+API_JWT_SECRET = os.environ.get('API_JWT_SECRET', SECRET_KEY)
+API_JWT_ALGORITHM = 'HS256'
+# عمر توکن دسترسی (دقیقه)
+API_TOKEN_MINUTES = 60

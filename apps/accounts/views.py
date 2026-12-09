@@ -1,18 +1,17 @@
-from datetime import timedelta
-
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.views import LoginView
 from django.shortcuts import redirect, render
-from django.utils import timezone
 
-from .forms import (
+from .forms import LockoutAuthenticationForm, SignupForm
+from .models import User
+from .services import (
     LOGIN_LOCKOUT_MINUTES,
     MAX_FAILED_LOGIN_ATTEMPTS,
-    LockoutAuthenticationForm,
-    SignupForm,
+    is_locked_out,
+    register_failed_login,
+    reset_failed_logins,
 )
-from .models import User
 
 
 def signup(request):
@@ -46,20 +45,11 @@ class RateLimitedLoginView(LoginView):
         ).first()
 
         if user:
-            now = timezone.now()
-            is_locked = bool(user.locked_until and user.locked_until > now)
-            if not is_locked:
-                user.failed_login_attempts += 1
-                updated_fields = ['failed_login_attempts']
-                if user.failed_login_attempts >= MAX_FAILED_LOGIN_ATTEMPTS:
-                    user.failed_login_attempts = 0
-                    user.locked_until = now + timedelta(minutes=LOGIN_LOCKOUT_MINUTES)
-                    updated_fields.append('locked_until')
-                user.save(update_fields=updated_fields)
+            register_failed_login(user)
 
         response = super().form_invalid(form)
 
-        if user and user.locked_until and user.locked_until > timezone.now():
+        if user and is_locked_out(user):
             response.context_data['lockout_message'] = (
                 f'حساب شما به دلیل {MAX_FAILED_LOGIN_ATTEMPTS} تلاش ناموفق موقتاً قفل شد. '
                 f'{LOGIN_LOCKOUT_MINUTES} دقیقه‌ی دیگر دوباره تلاش کنید.'
@@ -68,8 +58,5 @@ class RateLimitedLoginView(LoginView):
 
     def form_valid(self, form):
         user = form.get_user()
-        if user.failed_login_attempts or user.locked_until:
-            user.failed_login_attempts = 0
-            user.locked_until = None
-            user.save(update_fields=['failed_login_attempts', 'locked_until'])
+        reset_failed_logins(user)
         return super().form_valid(form)
